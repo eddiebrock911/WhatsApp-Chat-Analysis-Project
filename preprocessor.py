@@ -3,34 +3,49 @@ import pandas as pd
 
 
 def preprocess(data):
-    # Support both 12-hour (am/pm) and 24-hour WhatsApp export formats
-    pattern = r'\d{1,2}/\d{1,2}/\d{2,4},\s\d{1,2}:\d{2}(?::\d{2})?(?:\s?(?:AM|PM|am|pm))?\s?[\u202f\s]-\s'
-
-    messages = re.split(pattern, data)[1:]
-    dates = re.findall(pattern, data)
-
-    df = pd.DataFrame({'user_message': messages, 'date': dates})
-
-    # Normalize and parse date strings
-    df['date'] = (
-        df['date']
-        .str.replace('\u202f', ' ', regex=False)
-        .str.strip()
-        .str.rstrip('-')
-        .str.strip()
+    # Match Android and iOS WhatsApp export timestamps.
+    pattern = re.compile(
+        r'^[ \t]*[\u200e\u200f\ufeff]*\[?'
+        r'(?P<date>\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})'
+        r',[ \t]*(?P<time>\d{1,2}:\d{2}(?::\d{2})?'
+        r'(?:[ \t\u202f]*(?:AM|PM))?)'
+        r'(?:\][ \t]*|[ \t]+-[ \t]+)',
+        re.MULTILINE | re.IGNORECASE
     )
 
-    # Try multiple datetime formats
-    for fmt in ['%d/%m/%Y, %I:%M %p', '%d/%m/%Y, %H:%M', '%m/%d/%Y, %I:%M %p',
-                '%m/%d/%Y, %H:%M', '%d/%m/%y, %I:%M %p', '%d/%m/%y, %H:%M']:
-        try:
-            df['date'] = pd.to_datetime(df['date'], format=fmt)
-            break
-        except Exception:
-            continue
+    matches = list(pattern.finditer(data))
+    if not matches:
+        raise ValueError("No valid WhatsApp timestamps found. Check the chat export format.")
 
-    if df['date'].dtype == object:
-        df['date'] = pd.to_datetime(df['date'], infer_datetime_format=True, errors='coerce')
+    rows = []
+    for i, match in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(data)
+        date_text = match.group('date').replace('.', '/').replace('-', '/').replace(' ', '/')
+        time_text = re.sub(r'\s+', ' ', match.group('time')).strip().upper()
+        rows.append({
+            'user_message': data[match.end():end].rstrip('\r\n'),
+            'date': f'{date_text}, {time_text}'
+        })
+
+    df = pd.DataFrame(rows)
+
+    # Parse each timestamp independently; supports seconds and AM/PM.
+    def parse_date(value):
+        date_part, time_part = value.split(', ', 1)
+        dayfirst = True
+        parts = date_part.split('/')
+        if int(parts[1]) > 12 and int(parts[0]) <= 12:
+            dayfirst = False
+        return pd.to_datetime(
+            f'{date_part} {time_part}',
+            dayfirst=dayfirst,
+            errors='coerce'
+        )
+
+    df['date'] = pd.to_datetime(df['date'].map(parse_date), errors='coerce')
+    df = df.dropna(subset=['date']).reset_index(drop=True)
+    if df.empty:
+        raise ValueError("No valid dates could be parsed from this chat export.")
 
     # Separate users and messages — supports multi-word usernames
     users = []
