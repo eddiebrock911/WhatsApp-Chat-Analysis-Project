@@ -21,6 +21,29 @@ NEGATIVE_WORDS = {
     'fail','failed','wrong','mistake','😢','😭','😡','👎','💔','😠','ugh','wtf'
 }
 
+LOVE_WORDS = {
+    # English
+    'love','lovely','loved','loving','lover','babe','baby','darling',
+    'sweetheart','honey','sweetie','dear','beloved','romantic','romance',
+    'kiss','kisses','hug','hugs','miss','missing','forever','together',
+    'soulmate','angel','beautiful','cute','adorable','precious',
+    'heart','crush','mine','jaan','jaaneman','janu','shona',
+
+    # Hindi / Hinglish
+    'pyaar','pyar','mohabbat','mohhabat','ishq','dil','jaan',
+    'jaanu','janu','jaana','jaani','sona','sonu','shona','shonu',
+    'babu','babuji','baby','babyy','babyyy','cutie','cutu','cuttu',
+    'pagal','sanam','mehboob','mehbooba','humdum','dilbar',
+    'dilruba','zindagi','meri jaan','mera pyar','meri duniya',
+    'meri life','love you','luv you','ily','ilym','ilysm',
+    'miss you','miss u','love u','jaaneman','jaanam',
+
+    # Love Emojis
+    '❤️','❤','💕','💞','💓','💗','💖','💘','💝','💟',
+    '🥰','😍','😘','😗','😙','😚','💋','🫂','💑','👩‍❤️‍👨',
+    '🫶','🌹','💌','💍','❣️','♥️','🩷','💜','💙','💛'
+}
+
 # ─── 1. Basic Stats ───────────────────────────────────────────────────────────
 def fetch_stats(selected_user, df):
     if selected_user != 'Overall':
@@ -199,12 +222,12 @@ def message_length_stats(selected_user, df):
 
 # ─── 13. Sentiment Analysis (Keyword-based) ──────────────────────────────────
 def sentiment_analysis(selected_user, df):
-    """Returns (positive_pct, neutral_pct, negative_pct) as rounded floats."""
+    """Returns (positive_pct, neutral_pct, negative_pct, love_pct) as rounded floats."""
     if selected_user != 'Overall':
         df = df[df['user'] == selected_user]
 
     temp = df[df['user'] != 'group_notification']
-    pos = neg = neu = 0
+    pos = neg = neu = lov = 0
 
     for message in temp['message']:
         words = set(message.lower().split())
@@ -212,8 +235,10 @@ def sentiment_analysis(selected_user, df):
             pos += 1
         elif words & NEGATIVE_WORDS:
             neg += 1
+        elif words & LOVE_WORDS:
+            lov += 1
         else:
             neu += 1
 
-    total = pos + neg + neu or 1
-    return round(pos/total*100, 1), round(neu/total*100, 1), round(neg/total*100, 1)
+    total = pos + neg + neu + lov or 1
+    return round(pos/total*100, 1), round(neu/total*100, 1), round(neg/total*100, 1), round(lov/total*100, 1)

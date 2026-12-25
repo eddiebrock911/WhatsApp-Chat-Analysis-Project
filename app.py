@@ -8,6 +8,8 @@ matplotlib.use('Agg')
 
 import preprocessor, helper
 
+# streamlit run app.py
+
 # ─── Page Config ─────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="WhatsApp Chat Analyzer Pro",
@@ -304,7 +306,7 @@ if not show_btn:
 section("📊", "Overview")
 
 num_messages, words, num_media, num_links = helper.fetch_stats(selected_user, df)
-pos_pct, neu_pct, neg_pct = helper.sentiment_analysis(selected_user, df)
+pos_pct, neu_pct, neg_pct, love_pct = helper.sentiment_analysis(selected_user, df)
 
 c1, c2, c3, c4 = st.columns(4)
 cards = [
@@ -339,6 +341,7 @@ st.markdown(f"""
     <span>😊 Positive {pos_pct}%</span>
     <span>😐 Neutral {neu_pct}%</span>
     <span>😠 Negative {neg_pct}%</span>
+    <span>❤️ Love {love_pct}%</span>
   </div>
 </div>
 """, unsafe_allow_html=True)
